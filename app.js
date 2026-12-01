@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=(n,d=1)=>Number(n).toFixed(d).replace(".",",");
 const pad=n=>String(n).padStart(2,"0");
-const START=new Date(2026,10,9), TOTAL=180, GOAL=75, W0=90, WATER=2000;
+const START=new Date(2026,11,7), SEASON="T1-", TOTAL=180, GOAL=75, W0=90, WATER=2000;
 const isoD=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parseISO=s=>{const[y,m,d]=String(s).split("-").map(Number);return new Date(y,m-1,d);};
 const dateOf=n=>{const d=new Date(START);d.setDate(d.getDate()+n-1);return d;};
@@ -112,12 +112,8 @@ function missionFor(n){
   else if(wd===6){const s=adaptSat(n,SAT[L]);m={tipo:"casa",titulo:"Desafio em casa",tasks:["Flexões "+s[0]+"x"+s[1]+(L===0?" (joelho apoiado vale)":""),"Abdominal "+s[2]+"x"+s[3],"Prancha 3x"+s[4]+"s","Agachamento livre 3x"+Math.round(s[5]/3)],ex:[null,null,null,null],nota:"Nível "+(L+1)+" de 6. As metas sobem a cada fase."};}
   else {m={tipo:"casa",titulo:"Domingo em casa",tasks:["Mobilidade 10 minutos","Shadow boxing "+(3+Math.floor(L/2))+" rounds de 2 min","Abdominal bicicleta 3x"+(20+L*4),"Prancha lateral 2x"+(20+L*8)+"s de cada lado"],ex:[null,null,null,null],nota:"Sem sair de casa. Use o cronômetro da aba Treino."};
     if(n%14===0){m.tasks.push("Check-in: peso de manhã");m.ex.push(null);}}
-  if(n===1){m={tipo:"luta",titulo:"Aula experimental: kickboxing",tasks:["Ir na aula experimental de kickboxing","Fotos de base tiradas","Contar ao Coach como foi"],ex:[null,null,null],nota:"Primeiro dia da campanha. Só aparecer já vale."};}
+  if(n===1){m={tipo:"luta",titulo:"Kickboxing",tasks:["Pesar de manhã","Fotos de base: frente, perfil e costas","Ir na aula de kickboxing","Contar ao Coach como foi"],ex:[null,null,null,null],nota:"Dia 1 da Temporada 1. Recomeço de verdade: só aparecer já vale."};}
   const gym=(w,nota)=>{const P=PLAN[w];return{tipo:"academia",titulo:P.t,tasks:P.ex.map(e=>e.n+" "+e.s+"x"+e.lo+"-"+e.hi+(e.tempo?"s":"")).concat(["Registrar as cargas na aba Treino"]),ex:P.ex.concat([null]),nota};};
-  if(n===2)m=gym(2,"Semana 1: Superior A.");
-  if(n===3)m=gym(5,"Semana 1: hoje Superior B, amanhã kickboxing.");
-  if(n===4){m={tipo:"luta",titulo:"Kickboxing",tasks:["Ir na aula de kickboxing","Registrar as técnicas na aba Treino"],ex:[null,null],nota:"Semana 1: o kickboxing vem na quinta. Coquilha e hidratação."};}
-  if(n===5)m=gym(4,"Semana 1: fecha a semana com inferior + core.");
   if(returning(n)&&m.tipo==="academia")m.nota="Retomada depois da recuperação: faça 1 série a menos em cada exercício. "+m.nota;
   if(isMBoss(n)){m.boss=true;m.titulo="Chefão da fase "+(L+1)+": "+m.titulo;["Teste: máximo de flexões seguidas","Teste: prancha máxima","Pesar de manhã","Fotos frente, perfil e costas para o novo scan"].forEach(t=>{m.tasks.push(t);m.ex.push(null);});}
   m.livre=wd===6;
@@ -263,7 +259,7 @@ async function fullBackup(withBlobs){const out={v:2,exported:new Date().toISOStr
   if(withBlobs){out.blobs={};const all=await IDB.all();for(const[id,b]of Object.entries(all)){out.blobs[id]="data:"+(b.type||"image/webp")+";base64,"+await AI.b64(b);}}return JSON.stringify(out);}
 
 // ================= DERIVED =================
-const dayDoc=n=>S.dias[String(n)]||{t:[],h:[],b:false,p:false,rest:false};
+const dayDoc=n=>S.dias[SEASON+n]||{t:[],h:[],b:false,p:false,rest:false};
 const diaryOf=date=>S.diario[date]||{};
 const meals=()=>Object.entries(S.refeicoes).map(([id,m])=>({...m,_id:id})).filter(m=>m&&m.d).sort((a,b)=>(a.d+(a.at||""))<(b.d+(b.at||""))?1:-1);
 const mealsOn=date=>meals().filter(m=>m.d===date);
@@ -283,11 +279,11 @@ function dayXP(n){const m=missionFor(n),d=dayDoc(n);let x=0;
   if(penaltyFor(n)&&!d.p&&n<TODAY())x+=XP.pen;
   return x;}
 function xpEarned(){let x=0;const t=Math.min(TOTAL,TODAY());for(let n=1;n<=t;n++)x+=dayXP(n);
-  const perDay={};meals().forEach(m=>{perDay[m.d]=(perDay[m.d]||0)+1;});Object.values(perDay).forEach(c=>x+=Math.min(6,c)*XP.meal);
-  x+=workouts().length*XP.treino;
-  x+=Object.values(S.diario).filter(d=>d&&(d.vitorias||d.humor)).length*XP.diario;
-  x+=checkins().length*XP.checkin;return Math.max(0,x);}
-const xpSpent=()=>Object.values(S.loja).filter(r=>r.tipo==="compra").reduce((a,r)=>a+(+r.custo||0),0);
+  const S0=isoD(START);const perDay={};meals().filter(m=>m.d>=S0).forEach(m=>{perDay[m.d]=(perDay[m.d]||0)+1;});Object.values(perDay).forEach(c=>x+=Math.min(6,c)*XP.meal);
+  x+=workouts().filter(w=>w.d>=S0).length*XP.treino;
+  x+=Object.entries(S.diario).filter(([k,d])=>d&&k>=S0&&(d.vitorias||d.humor)).length*XP.diario;
+  x+=checkins().filter(c=>c.d>=S0).length*XP.checkin;return Math.max(0,x);}
+const xpSpent=()=>Object.values(S.loja).filter(r=>r.tipo==="compra"&&(r.d||"")>=isoD(START)).reduce((a,r)=>a+(+r.custo||0),0);
 const levelOf=xp=>Math.floor(Math.sqrt(xp/40))+1;
 const xpForLevel=l=>40*(l-1)*(l-1);
 const rankOf=l=>l>=50?"S":l>=40?"A":l>=30?"B":l>=20?"C":l>=10?"D":"E";
@@ -334,12 +330,13 @@ const SONGS=[
  ["Numb / Encore","Jay-Z & Linkin Park"],["Legends Never Die","Against the Current"],["Born for This","The Score"],["Thunderstruck","AC/DC"],["Unstoppable","Sia"]];
 const songURL=s=>s[2]||"https://www.youtube.com/results?search_query="+encodeURIComponent(s[0]+" "+s[1]);
 let viewDay=Math.min(TOTAL,Math.max(1,TODAY()));const revealed=new Set();
-function patchDay(n,fn){const d=dayDoc(n);const doc={...d,t:[...(d.t||[])],h:[...(d.h||[])],b:!!d.b,p:!!d.p,rest:!!d.rest,s:!!d.s};delete doc._u;fn(doc);put("dias",String(n),doc);}
+function patchDay(n,fn){const d=dayDoc(n);const doc={...d,t:[...(d.t||[])],h:[...(d.h||[])],b:!!d.b,p:!!d.p,rest:!!d.rest,s:!!d.s};delete doc._u;fn(doc);put("dias",SEASON+n,doc);}
 function unusedPass(){return Object.entries(S.loja).find(([_,r])=>r.tipo==="compra"&&r.item==="descanso"&&!r.usado);}
 function renderSistema(){
   const n=viewDay,t=TODAY(),m=missionFor(n),d=dayDoc(n),L=phaseOf(n),date=dateOf(n),future=n>t,isToday=n===t,hs=habitsState(n);
   const done=m.tasks.filter((_,i)=>d.t&&d.t[i]).length;
   let extra="";
+  if(t<1)extra+=`<div class="bossbox"><span class="eyebrow">Pré-temporada</span><h3>A Temporada 1 começa segunda, 07/12</h3><p class="note">Falta${1-t>1?"m":""} ${1-t} dia${1-t>1?"s":""}. Até lá, treine no seu ritmo e vá registrando treinos e refeições. O XP, a sequência e as quests começam a contar no dia 1.</p></div>`;
   if(penaltyFor(n)&&!d.rest){extra+=`<div class="bossbox pen"><span class="chip c-heat">Quest de penalidade · evita −100 XP</span><h3>${15+L*5} burpees + prancha ${fmt(1+L*.5,1).replace(",0","")} min</h3><p class="note">A quest de ontem ficou incompleta. Cumpra hoje para não perder XP.</p><label class="ck" style="border:0;padding:2px 0"><input type="checkbox" id="penChk" ${d.p?"checked":""} ${future?"disabled":""}><span class="t">Penalidade cumprida</span></label></div>`;}
   if(isSBoss(n)&&!m.recup){
     if(future&&!kickRevealed(n))extra+=`<div class="bossbox locked"><span class="eyebrow">Sinal desconhecido</span><p>Algo pode estar esperando neste dia. Você só vai saber quando chegar.</p></div>`;
@@ -654,7 +651,7 @@ function md(t){const lines=esc(t).split("\n");let h="",inList=false;
   if(inList)h+="</ul>";return h;}
 function dataSummary(days){
   const t=Math.min(TOTAL,TODAY()),lines=[];
-  lines.push(`SEMANA 1: seg 09/11 aula experimental de kickboxing, ter 10/11 Superior A, qua 11/11 Superior B, qui 12/11 kickboxing, sex 13/11 Inferior + core. Ele decidiu: a luta é KICKBOXING (treina com um amigo), não vai fazer jiu-jitsu. Rotina fixa: seg e qua kickboxing, ter Superior A, qui Inferior + core, sex Superior B, fim de semana em casa. Cerca de 1 sábado por mês tem boss surpresa: aula de kickboxing das 10h30 às 12h, revelado só quando ele conclui a quest de sexta; nunca revele antes.`);
+  lines.push(`TEMPORADA 1: a campanha foi reiniciada a pedido dele. O dia 1 é segunda, 07/12/2026, e o dia 180 é 04/06/2027. A temporada anterior (começou em 09/11) ficou guardada; o XP e o nível foram zerados. ${TODAY()<1?"HOJE É PRÉ-TEMPORADA: faltam "+(1-TODAY())+" dia(s) para o dia 1; ele treina no próprio ritmo, não marque tarefas de quest até lá.":""} A luta é KICKBOXING (treina com um amigo). Rotina fixa: seg e qua kickboxing, ter Superior A, qui Inferior + core, sex Superior B, fim de semana em casa. Cerca de 1 sábado por mês tem boss surpresa: aula de kickboxing das 10h30 às 12h, revelado só quando ele conclui a quest de sexta; nunca revele antes.`);
   lines.push(`PERFIL: Vitor, 21 anos, 1,76 m. Começou em 09/11/2026 com 90 kg (tinha 110 no início do ano, chegou a 86, ficou 2 meses parado após cirurgia de fimose). Meta: 75 kg até 07/05/2027 (180 dias). Usa Mounjaro com acompanhamento médico e relata comer por ansiedade. Rotina: seg e qua luta, ter/qui/sex academia, fim de semana treinos em casa. Trabalha 9h-16h e faz faculdade.`);
   lines.push(`HOJE: dia ${t} de 180 (${brD(new Date())}). Peso atual registrado ${fmt(curW())} kg. Rota planejada hoje ${fmt(plannedW(t))} kg. Sequência ${streak()} dias. Bosses vencidos ${bossesBeaten().t}.`);
   lines.push("O Vitor não gosta de se medir com fita: acompanhe só peso, fotos e treino, e nunca peça medidas.");lines.push("CHECK-INS: "+(checkins().map(c=>`${brS(parseISO(c.d))} ${fmt(c.w)}kg${c.waist?" cintura "+c.waist:""}`).join("; ")||"nenhum"));
@@ -700,7 +697,7 @@ const TOOLS=[
   inputSchema:{type:"object",properties:{dias:{type:"integer"}},required:["dias"]},execute:i=>dataSummary(Math.max(1,Math.min(180,+i.dias||30)))},
  {name:"marcar_tarefas",description:"Marca (ou desmarca) tarefas da QUEST DE HOJE pelos índices listados no contexto. Retorna quantas estão feitas.",
   inputSchema:{type:"object",properties:{indices:{type:"array",items:{type:"integer"}},feito:{type:"boolean"}},required:["indices"]},
-  execute:i=>{const n=curDay(),m=missionFor(n),idx=(Array.isArray(i.indices)?i.indices:[]).map(Number).filter(x=>x>=0&&x<m.tasks.length);if(!idx.length)throw new Error("índices inválidos");
+  execute:i=>{if(TODAY()<1)throw new Error("a Temporada 1 só começa em 07/12; até lá não há quest para marcar");const n=curDay(),m=missionFor(n),idx=(Array.isArray(i.indices)?i.indices:[]).map(Number).filter(x=>x>=0&&x<m.tasks.length);if(!idx.length)throw new Error("índices inválidos");
     const feito=i.feito!==false,was=dayDone(n);patchDay(n,doc=>{idx.forEach(x=>doc.t[x]=feito);});
     pushAct((feito?"Marcado: ":"Desmarcado: ")+idx.map(x=>m.tasks[x].split(" ").slice(0,3).join(" ")).join(", "));
     if(!was&&dayDone(n))pop("Quest completa","+"+XP.full+" XP bônus");
@@ -883,7 +880,7 @@ const RATES=[["humor","Humor","péssimo","ótimo"],["disposicao","Disposição",
 function openBoot(){const di=diaryOf(todayISO());BOOT.st={humor:di.humor,disposicao:di.disposicao,motivacao:di.motivacao,fadiga:di.fadiga,sono:di.sono,nota:di.nota||""};$("#boot").hidden=false;document.body.style.overflow="hidden";bootIntro();}
 function closeBoot(r){LSK.set("fdd-boot",todayISO());$("#boot").hidden=true;document.body.style.overflow="";Voice.stop();if(r)location.hash=r;}
 function bootIntro(){const t=Math.min(TOTAL,Math.max(1,TODAY())),L=phaseOf(t),newPhase=(t-1)%30===0;
-  const log=["[ SISTEMA ] conexão estabelecida","jogador identificado: VITOR · LVL "+levelOf(xpEarned())+" · RANK "+rankOf(levelOf(xpEarned())),"dia "+t+" de 180 · fase "+(L+1)+": "+PHASES[L].toUpperCase(),streak()?"sequência ativa: "+streak()+" dias":"nova sequência pronta para começar"];
+  const log=["[ SISTEMA ] conexão estabelecida","jogador identificado: VITOR · LVL "+levelOf(xpEarned())+" · RANK "+rankOf(levelOf(xpEarned())),TODAY()<1?"pré-temporada · dia 1 em 07/12":"dia "+t+" de 180 · fase "+(L+1)+": "+PHASES[L].toUpperCase(),streak()?"sequência ativa: "+streak()+" dias":"nova sequência pronta para começar"];
   $("#bootPanel").innerHTML=`<div class="log">${log.map((l,i)=>`<span style="animation-delay:${i*.35}s">${esc(l)}</span>`).join("")}</div>
    <div class="greet" style="animation-delay:1.5s">${greetWord()},<br><em>Vitor.</em></div>
    <p class="lead" style="animation-delay:1.9s">Como você está hoje?</p>
@@ -903,7 +900,7 @@ function bootRate(){const st=BOOT.st;
   $("#bBack").onclick=bootIntro;
   $("#bNext").onclick=()=>{st.nota=$("#bNota").value.trim();const patch={};["humor","disposicao","motivacao","fadiga","sono"].forEach(k=>{if(st[k]!=null)patch[k]=st[k];});if(st.nota)patch.nota=st.nota.slice(0,300);
     if(Object.keys(patch).length)saveDiary(patch);bootQuest();};}
-function bootQuest(){const t=Math.min(TOTAL,Math.max(1,TODAY())),m=missionFor(t),d=dayDoc(t),st=BOOT.st;
+function bootQuest(){if(TODAY()<1){const f=1-TODAY();$("#bootPanel").innerHTML=`<p class="eyebrow">Pré-temporada</p><h2>A Temporada 1 começa segunda, 07/12</h2><p class="note">Falta${f>1?"m":""} ${f} dia${f>1?"s":""}. Treine no seu ritmo e registre o que fizer. A contagem começa no dia 1.</p><button class="btn pri" id="bGo">Entrar</button>`;say("Pré-temporada. Faltam "+f+" dias para o dia 1.");$("#bGo").onclick=()=>closeBoot();return;}const t=Math.min(TOTAL,Math.max(1,TODAY())),m=missionFor(t),d=dayDoc(t),st=BOOT.st;
   const low=(st.fadiga>=4)||(st.sono!=null&&st.sono<6)||(st.disposicao!=null&&st.disposicao<=2);
   const veryLow=(st.fadiga===5)||(st.humor===1&&st.disposicao===1);
   let adv="";

@@ -2,12 +2,10 @@ import os, json, datetime, urllib.request, zoneinfo
 tz = zoneinfo.ZoneInfo("America/Sao_Paulo")
 agora = datetime.datetime.now(tz)
 hoje = agora.date()
-inicio = datetime.date(2026, 11, 9)
+inicio = datetime.date(2026, 12, 7)
 quests = {0: "kickboxing", 1: "Superior A na academia", 2: "kickboxing", 3: "Inferior + core na academia",
           4: "Superior B na academia", 5: "desafio em casa (e refeição livre)", 6: "treino em casa"}
-especiais = {datetime.date(2026, 11, 11): "Superior B na academia",
-             datetime.date(2026, 11, 12): "kickboxing",
-             datetime.date(2026, 11, 13): "Inferior + core na academia"}
+especiais = {}
 
 def h32(n):
     M = 0xffffffff
@@ -36,6 +34,8 @@ import urllib.parse
 
 def mensagem(dia, noite):
     n = (dia - inicio).days + 1
+    if n == 0 and noite:
+        return ("Sistema", "Amanhã começa a Temporada 1. Dia 1 de 180: kickboxing. Descanse bem.")
     if n < 1:
         return None
     if n > 180:
